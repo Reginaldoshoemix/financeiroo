@@ -154,7 +154,8 @@ label.ck{display:flex;gap:10px;align-items:center;font-size:16px;min-height:44px
  <label class="ck" id="txGL"><input type="checkbox" id="txG"><span>Aplicar também aos próximos meses</span></label>
  <div class="ac"><button type="button" class="bad del" id="txDel">Excluir</button><button type="button" class="x">Cancelar</button><button class="pri">Salvar</button></div></form></dialog>
 <dialog id="d-saldo"><form id="f-saldo"><h2>Quanto você tem na conta agora?</h2><p class="mut">Some suas contas e o dinheiro em mãos. Não inclua o que está separado para metas.</p><label>Saldo atual<input class="val money" id="sV" inputmode="numeric" autocomplete="off" required></label><label class="ck"><input type="checkbox" id="sNeg">Estou no negativo</label><div class="ac"><button type="button" class="x">Cancelar</button><button class="pri">Salvar</button></div></form></dialog>
-<dialog id="d-cartao"><form id="f-cartao"><h2 id="cH">Cartão</h2><div class="prev" id="cPv"><span id="cPn"></span><svg class="chip" id="cPc" viewBox="0 0 92 34" aria-hidden="true"></svg><small id="cPd"></small></div><label>Nome do cartão<input id="cN" maxlength="40" required autocomplete="off" placeholder="Ex.: Nubank"></label><p class="mut">Só o nome do banco ou um apelido. Nunca o número do cartão.</p><div><label id="cCl">Cor</label><div class="cores" id="cores" role="group" aria-labelledby="cCl"></div><input type="hidden" id="cC"></div><label>Limite total<input class="money" id="cL" inputmode="numeric" autocomplete="off"></label><label class="h">Dia do fechamento<input type="number" id="cF" min="1" max="31" required></label><label class="h">Dia do vencimento<input type="number" id="cV" min="1" max="31" required></label><p class="mut">Compras a partir do dia do fechamento entram na fatura seguinte.</p><div class="ac"><button type="button" class="bad del" id="cDel">Arquivar</button><button type="button" class="x">Cancelar</button><button class="pri">Salvar</button></div></form></dialog>
+<dialog id="d-cartao"><form id="f-cartao"><h2 id="cH">Cartão</h2><div class="prev" id="cPv"><span id="cPn"></span><svg class="chip" id="cPc" viewBox="0 0 92 34" aria-hidden="true"></svg><small id="cPd"></small></div><label>Nome do cartão<input id="cN" maxlength="40" required autocomplete="off" placeholder="Ex.: Nubank"></label><p class="mut">Só o nome do banco ou um apelido. Nunca o número do cartão.</p><div><label id="cCl">Cor</label><div class="cores" id="cores" role="group" aria-labelledby="cCl"></div><input type="hidden" id="cC"></div><label>Limite total<input class="money" id="cL" inputmode="numeric" autocomplete="off"></label><label class="h">Dia do fechamento<input type="number" id="cF" min="1" max="31" required></label><label class="h">Dia do vencimento<input type="number" id="cV" min="1" max="31" required></label><p class="mut">Compras a partir do dia do fechamento entram na fatura seguinte.</p><button type="button" class="bad" id="cEx" style="border:0;background:none;justify-self:start;padding-inline:2px">Excluir cartão e compras</button><div class="ac"><button type="button" class="bad del" id="cDel">Arquivar</button><button type="button" class="x">Cancelar</button><button class="pri">Salvar</button></div></form></dialog>
+<dialog id="d-excl" aria-labelledby="eH"><form id="f-excl"><h2 id="eH"></h2><p id="eT"></p><p class="mut" id="eS"></p><div class="ac"><button type="button" class="x">Cancelar</button><button class="pri" style="background:var(--red);border-color:var(--red)">Excluir tudo</button></div></form></dialog>
 <dialog id="d-compra" aria-labelledby="kH"><form id="f-compra"><h2 id="kH"></h2><div class="faixa" id="kF"></div>
  <label><span id="kVL">Valor de cada parcela</span><input class="val money" id="kV" inputmode="numeric" required autocomplete="off"></label>
  <label>O que é?<input id="kD" maxlength="80" required autocomplete="off" placeholder="Ex.: Geladeira"></label>
@@ -347,7 +348,8 @@ function dentro(c,a,i){
   +`<div class="duo">${perto?`<button class="pri" data-fat="${E(a.key)}" data-pagar>Pagar fatura ${MES[a.m.slice(5)-1].slice(0,3)}</button>`:`<button disabled>Fatura em dia</button>`}<button data-det aria-expanded="${det}">${det?'Fechar detalhes':'Limite e faturas'}</button></div></div>`}
 function cartoes(){
   const fs=Object.values(C.inv).sort((a,b)=>a.m<b.m?-1:1),cs=cards().filter(c=>!c.x||fs.some(f=>f.c.id==c.id&&f.falta>0));
-  if(!cs.length){$('tCartoes').innerHTML=vazio('Cadastre um cartão com o dia de fechamento e o de vencimento. Depois adicione as compras que estão nele.','<button data-a="cartao">Adicionar cartão</button>');return}
+  const aq=cards().filter(c=>!cs.includes(c)&&!cs.some(x=>x.id==c.id)),arq=aq.length?`<details style="margin-top:16px"><summary>Cartões arquivados (${aq.length})</summary><div class="card">${aq.map(c=>`<button class="cp" data-card="${E(c.id)}"><span>${E(c.nome)}<b style="color:var(--red);font-weight:500">Abrir</b></span></button>`).join('')}</div></details>`:'';
+  if(!cs.length){$('tCartoes').innerHTML=vazio('Cadastre um cartão com o dia de fechamento e o de vencimento. Depois adicione as compras que estão nele.','<button data-a="cartao">Adicionar cartão</button>')+arq;return}
   if(sel===undefined||sel&&!cs.some(c=>c.id==sel))sel=cs[0].id;
   const alvo=c=>fs.find(f=>f.c.id==c.id&&f.falta>0),O=sel?[...cs.filter(c=>c.id!=sel),cs.find(c=>c.id==sel)]:cs;
   $('sub').hidden=false;$('sub').textContent='Próximas faturas: '+R(cs.reduce((s,c)=>s+(alvo(c)?.falta||0),0));
@@ -358,7 +360,7 @@ function cartoes(){
     d=`<div class="dd card" style="padding-block:16px"><h3 style="margin-bottom:8px">Próximas faturas, todos os cartões</h3>${T.map(([m,v])=>`<div class="fut"><span>${mCurto(m)}</span>${barra(v/mx*100)}<span class="num">${R(v)}</span></div>`).join('')}<p class="mut" style="margin-top:10px">Toque em um cartão para ver as compras.</p></div>`}
   else{const c=cs.find(c=>c.id==sel),a=alvo(c),i=info(c);
     const my=fs.filter(f=>f.c.id==c.id);d=`<div class="lm ${det?'':'f'}">${detalhe(c,my,i,a,usoLim(c,my))}</div>`}
-  $('tCartoes').innerHTML=`<div class="cart"><div class="pilha">${pilha}</div>${d}</div>`}
+  $('tCartoes').innerHTML=`<div class="cart"><div class="pilha">${pilha}</div>${d}</div>${arq}`}
 function usoLim(c,my){const ab=aberta(c),sub=f=>f.rows.reduce((s,r)=>s+(r.o.s?r.v:0),0);return my.reduce((s,f)=>s+Math.max(0,f.falta-(f.m>ab?sub(f):0)),0)}
 function detalhe(c,my,i,a,usado){
   const ab=aberta(c),m=fmS||a?.m||ab,f=my.find(x=>x.m==m),fut=[1,2,3,4,5,6].map(k=>{const n=addM(m,k);return[n,my.find(x=>x.m==n)?.total||0]}),mx=Math.max(1,...fut.map(x=>x[1]));
@@ -368,7 +370,7 @@ function detalhe(c,my,i,a,usado){
   <div class="card" style="margin-top:16px;padding-block:14px"><h3 style="margin-bottom:6px">Faturas seguintes</h3>${fut.map(([n,v])=>`<div class="fut"><span>${mCurto(n)}</span>${barra(v/mx*100)}<span class="num">${R(v)}</span></div>`).join('')}</div>
   ${i.off.length?`<details><summary>Compras quitadas e encerradas (${i.off.length})</summary><div class="card">${i.off.map(x=>liCompra(...x)).join('')}</div></details>`:''}
   ${c.x?'':`<button data-imp="${E(c.id)}" style="width:100%;margin-top:16px">Importar fatura do banco</button>`}
-  <button data-card="${E(c.id)}" style="width:100%;margin-top:10px">Editar cartão ou cor</button>`}
+  <button data-card="${E(c.id)}" style="width:100%;margin-top:10px">Editar ou excluir cartão</button>`}
 const volta=(p,x,c)=>`<span class="an"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21"/>${p>0?`<circle cx="24" cy="24" r="21" style="stroke:${c||'var(--cob)'}" stroke-dasharray="${(Math.min(1,p)*131.9).toFixed(1)} 132"/>`:''}</svg>${x}</span>`;
 // medidor em arco; acima do limite, a parte vermelha é o que passou
 function medidor(g,l,a,v,s,ruim){
@@ -414,7 +416,8 @@ const abre={
   $('f-compra').dataset.o=o?JSON.stringify([$('kT').value,$('kN').value,$('kP').value,$('kM').value,$('kV').value]):'';sincK()},
  imp(id){IMP=null;$('iF').value='';$('iFn').textContent='Escolher arquivo';$('iE').hidden=true;$('iD').innerHTML=op([['','Conta do banco (extrato)'],...cards().filter(c=>!c.x).map(c=>[c.id,'Cartão '+c.nome+' (fatura)'])],id||'');impMes();impTela()},
  saldo(){setD('sV',Math.abs(cfg().base==null?0:C.saldo));$('sNeg').checked=C.saldo<0},
- cartao(id){const c=cards().find(x=>x.id==id);$('cH').textContent=c?'Editar cartão':'Novo cartão';$('cDel').hidden=!c||!!c.x;$('cN').value=c?.nome||'';setD('cL',c?.l);$('cF').value=c?.f||'';$('cV').value=c?.v||'';corMan=!!c?.cor;$('cC').value=c?corDe(c):CORES[7][1];sincC()},
+ excl(id){const c=cards().find(x=>x.id==id);if(!c)return false;const l=C.txs.filter(o=>o.card==id),f=Object.values(C.inv).filter(f=>f.c.id==id),ab=f.reduce((s,x)=>s+Math.max(0,x.falta),0),pg=items('inv').some(x=>x.id.startsWith(id+'~'));$('eH').textContent='Excluir '+c.nome+'?';$('eT').textContent=(l.length?`${l.length==1?'1 compra será apagada':l.length+' compras serão apagadas'}${ab?', com '+R(ab)+' ainda a pagar':''}. `:'Este cartão não tem compras. ')+(pg?'Os pagamentos de fatura registrados também saem.':'');$('eS').textContent=`Seu saldo de hoje continua ${R(C.saldo)}. Para guardar o histórico, prefira arquivar.`},
+ cartao(id){const c=cards().find(x=>x.id==id);$('cH').textContent=c?'Editar cartão':'Novo cartão';$('cDel').hidden=$('cEx').hidden=!c;$('cDel').textContent=c?.x?'Desarquivar':'Arquivar';$('cN').value=c?.nome||'';setD('cL',c?.l);$('cF').value=c?.f||'';$('cV').value=c?.v||'';corMan=!!c?.cor;$('cC').value=c?corDe(c):CORES[7][1];sincC()},
  meta(id){const g=goals().find(x=>x.id==id);$('mH').textContent=g?'Editar meta':'Nova meta';$('mDel').hidden=!g;$('mN').value=g?.nome||'';setD('mA',g?.alvo);setD('mI',g?.ini);$('mP').value=g?.prazo||''},
  aporte(id){const g=goals().find(x=>x.id==id);if(!g)return false;$('aH').textContent=g.nome;$('aV').value='';lado(1)},
  orc(c){const h=C.hoje.slice(0,7),b=cfg().budgets||{},ini=C.txs.filter(o=>o.t=='d'&&!o.nd).map(o=>o.d.slice(0,7)).sort()[0],ms=[-5,-4,-3,-2,-1,0].map(k=>addM(h,k)),g=ms.map(porCat),ps=ms.map((m,i)=>i).filter(i=>i<5&&ini&&ms[i]>=ini);
@@ -428,7 +431,7 @@ document.querySelectorAll('[data-st]').forEach(b=>b.onclick=()=>{const[i,k]=b.da
 function open_(n,a){if(!ready&&!demo){toast(modo=='off'?'Sem conexão com o armazenamento.':'Seus dados ainda estão carregando.');return}
   cur={n,a:a??null};if(abre[n](a)===false){cur=null;return}$('d-'+n).showModal();if(n=='tx'&&!a)$('txV').focus();if(!matchMedia('(pointer:fine)').matches&&a)document.activeElement?.blur()}
 const fecha=()=>{if(cur)$('d-'+cur.n).close();cur=null;salvaLim()};
-document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('close',()=>{cur=null});d.querySelector('.x').onclick=fecha;d.addEventListener('click',e=>{if(e.target==d)fecha()})});
+document.querySelectorAll('dialog').forEach(d=>{d.addEventListener('close',()=>{if(cur&&'d-'+cur.n==d.id&&!d.open)cur=null});d.querySelector('.x').onclick=fecha;d.addEventListener('click',e=>{if(e.target==d)fecha()})});
 function lado(s){sinal=s;$('aG').setAttribute('aria-pressed',s>0);$('aR').setAttribute('aria-pressed',s<0)}
 $('aG').onclick=()=>lado(1);$('aR').onclick=()=>lado(-1);
 function catSel(s){const l=cats(tipo);if(s&&s!='+'&&!l.includes(s))l.push(s);$('txCat').innerHTML=op([['','Escolha…'],...l.map(c=>[c,c]),['+','Nova categoria…']],s||'')}
@@ -594,7 +597,9 @@ envia('imp',()=>{if(!IMP?.R)return;const{map,n,S}=impSim(),m=$('iB').value;if(!n
   if(patch(map,n==1?'1 lançamento importado.':n+' lançamentos importados.'))fecha()});
 envia('saldo',()=>{const v=din('sV')*($('sNeg').checked?-1:1);if(patch({cfg:{base:v-(C.saldo-C.base)}},'Saldo atualizado.'))fecha()});
 envia('cartao',()=>{const id=cur.a||uid(),c=cards().find(x=>x.id==id);if(patch({cards:{items:{[id]:{nome:$('cN').value.trim(),l:din('cL'),f:+$('cF').value,v:+$('cV').value,x:c?.x||false,cor:$('cC').value}}}},'Cartão salvo.')){sel=id;guardaSel();fecha();render()}});
-$('cDel').onclick=()=>{if(patch({cards:{items:{[cur.a]:{x:true}}}},'Cartão arquivado. O histórico foi mantido.'))fecha()};
+$('cDel').onclick=()=>{const x=!!cards().find(c=>c.id==cur.a)?.x;if(patch({cards:{items:{[cur.a]:{x:!x}}}},x?'Cartão desarquivado.':'Cartão arquivado. O histórico foi mantido.'))fecha()};
+$('cEx').onclick=()=>{const id=cur.a;fecha();open_('excl',id)};
+envia('excl',()=>{const id=cur.a,m={cards:{items:{[id]:null}}};let pg=0;for(const o of C.txs)if(o.card==id)((m[o.k]??={items:{}}).items)[o.id]=null;for(const x of items('inv'))if(x.id.startsWith(id+'~')){((m.inv??={items:{}}).items)[x.id]=null;pg+=x.v}if(pg)m.cfg={base:C.base-pg};det=false;fmS=null;if(patch(m,'Cartão e compras excluídos.'))fecha()});
 envia('meta',()=>{const a=din('mA');if(!a){toast('Informe o valor da meta.');return}if(patch({goals:{items:{[cur.a||uid()]:{nome:$('mN').value.trim(),alvo:a,ini:din('mI'),prazo:$('mP').value||null}}}},'Meta salva.',!cur.a))fecha()});
 $('mDel').onclick=()=>{if(patch({goals:{items:{[cur.a]:null}}},'Meta excluída. O valor guardado voltou ao saldo.'))fecha()};
 envia('aporte',()=>{const g=goals().find(x=>x.id==cur.a),v=din('aV'),disp=Object.values(g.ap||{}).reduce((s,a)=>s+(a?.v||0),0);if(!v){toast('Informe um valor maior que zero.');return}
