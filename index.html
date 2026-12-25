@@ -645,11 +645,20 @@ const hot=window.claude?.hot;
 function restaura(){if(!pend||!ready)return;const p=pend;pend=null;open_(p.n,p.a??undefined);if(!cur)return;
   if(p.n=='tx'){tipo=p.tipo;catSel(p.vals.txCat)}for(const i in p.vals){const e=$(i);if(e)typeof p.vals[i]=='boolean'?e.checked=p.vals[i]:e.value=p.vals[i]}if(p.n=='tx')sinc();if(p.n=='compra')sincK();if(p.n=='cartao')sincC();if(p.n=='aporte')lado(p.sinal)}
 hot?.snapshot(()=>{const o={ym,busca:$('busca').value};if(cur&&cur.n!='imp'){o.f={n:cur.n,a:cur.a,tipo,sinal,vals:{}};$('f-'+cur.n).querySelectorAll('input,select').forEach(e=>o.f.vals[e.id]=e.type=='checkbox'?e.checked:e.value)}return o});
+/* fora do Claude: os dados ficam salvos neste navegador */
+function local(){const K='fin-dados',le=()=>JSON.parse(localStorage.getItem(K)||'{}');
+  const mostra=()=>{last=le();if(!demo){docs={...last};render()}};
+  const guarda=(id,v)=>{const t=le();t[id]=v;try{localStorage.setItem(K,JSON.stringify(t))}catch(e){throw{code:'quota_exceeded'}}last=t};
+  localStorage.setItem('fin-teste','1');localStorage.removeItem('fin-teste');
+  col={doc:id=>({get:async()=>({exists:id in le()}),set:async p=>guarda(id,merge({},p)),update:async p=>guarda(id,merge(le()[id]||{},p))})};
+  dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),l=document.createElement('a');l.href=u;l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}};
+  le();ready=true;modo='on';mostra();restaura();navigator.storage?.persist?.().catch(()=>{});
+  addEventListener('storage',e=>{if(e.key==K||e.key===null)mostra()})}
 async function start(d){if(d?.ym)ym=d.ym;if(d?.busca)$('busca').value=d.busca;pend=d?.f||null;render();
   const off=()=>{modo='off';ready=false;render()};
   const lento=setTimeout(()=>{if(!ready&&modo=='load'){modo='lento';render()}},10000);
   try{
-    if(!window.claude?.use){clearTimeout(lento);off();return}
+    if(!window.claude?.use){clearTimeout(lento);local();return}
     claude.use('downloads').then(x=>dl=x).catch(()=>{});
     const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id();
     if(!db||!id){clearTimeout(lento);off();return}
