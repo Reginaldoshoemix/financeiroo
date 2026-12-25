@@ -227,13 +227,28 @@ const fila={};
 function grava(id,p){fila[id]=(fila[id]||Promise.resolve()).catch(()=>{}).then(async()=>{const r=col.doc(id);
   const go=async()=>{const s=await r.get();if(s.exists)await r.update(p);else await r.set(p)};
   try{await go()}catch(e){if(e?.code!='unavailable')throw e;await new Promise(f=>setTimeout(f,600+Math.random()*600));await go()}});return fila[id]}
+/* fora do Claude (ex.: GitHub Pages) os dados ficam no próprio navegador */
+let local=false;const LK='fin-dados',leLocal=()=>{try{return JSON.parse(localStorage.getItem(LK))}catch{return null}};
+async function procura(){
+  const RX=/(?:^|[^A-Za-z0-9])(cfg|cards|goals|inv|m-\d{4}-\d{2})$/,ob=x=>x&&typeof x=='object'&&!Array.isArray(x),doc1=(k,v)=>ob(v)&&(k=='cfg'?'base' in v||'budgets' in v:ob(v.items)),achados=[],solto={};
+  const vale=o=>{const d={};for(const k in o)if(/^(cfg|cards|goals|inv|m-\d{4}-\d{2})$/.test(k)&&doc1(k,o[k]))d[k]=o[k];return d},peso=d=>Object.values(d).reduce((n,x)=>n+Object.values(x.items||{}).filter(Boolean).length,0);
+  const olha=(v,n=0)=>{if(typeof v=='string'){if(!/^\s*[{[]/.test(v))return;try{v=JSON.parse(v)}catch{return}}if(!v||typeof v!='object'||n>5)return;if(ob(v)){const d=vale(v);if(Object.keys(d).length)achados.push(d);for(const k in v)peca(k,v[k],n)}for(const x of Object.values(v))if(x&&typeof x=='object')olha(x,n+1)};
+  const peca=(k,v)=>{const m=String(k).match(RX);if(!m)return;if(typeof v=='string')try{v=JSON.parse(v)}catch{return}for(const x of[v,v?.data,v?.value,v?.doc])if(doc1(m[1],x)){(solto[String(k).slice(0,-m[1].length)]??={})[m[1]]=x;return}};
+  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('fin-cartao')||k==LK)continue;const v=localStorage.getItem(k);peca(k,v);olha(v)}}catch{}
+  try{for(const{name}of await indexedDB.databases()){const db=await new Promise((a,b)=>{const q=indexedDB.open(name);q.onsuccess=()=>a(q.result);q.onerror=q.onblocked=b});try{for(const st of db.objectStoreNames){const os=db.transaction(st).objectStore(st),g=f=>new Promise((a,b)=>{const q=f();q.onsuccess=()=>a(q.result);q.onerror=b}),[ks,vs]=await Promise.all([g(()=>os.getAllKeys()),g(()=>os.getAll())]);vs.forEach((v,i)=>{peca(ks[i],v);if(v?.id)peca(v.id,v);if(v?.path)peca(v.path,v);olha(v)})}}finally{db.close()}}}catch{}
+  return[...achados,...Object.values(solto)].filter(d=>peso(d)||d.cfg?.base!=null).sort((a,b)=>peso(b)-peso(a))[0]||null}
+async function abreLocal(){
+  let d=leLocal(),rec=false;if(!d){d=await Promise.race([procura(),new Promise(a=>setTimeout(a,4000,null))]);if(d){rec=true;try{localStorage.setItem(LK,JSON.stringify(d))}catch{}}}
+  local=true;docs=d||{};last={...docs};ready=true;modo='on';render();if(rec)toast('Recuperei os dados que já estavam neste navegador.');
+  addEventListener('storage',e=>{if(e.key==LK){last=leLocal()||{};if(!demo){docs={...last};render()}}})}
 function patch(map,msg,undo=true){
   if(!ready&&!demo){toast('Seus dados ainda não carregaram. Tente de novo em instantes.');return false}
   const inv={};for(const k in map)if(map[k].items){inv[k]={items:{}};for(const i in map[k].items)inv[k].items[i]=docs[k]?.items?.[i]||null}
   if(map.cfg&&'base' in map.cfg)inv.cfg={base:cfg().base??null};if(map.cfg?.budgets)inv.cfg={...inv.cfg,budgets:Object.fromEntries(Object.keys(map.cfg.budgets).map(k=>[k,cfg().budgets?.[k]??null]))};
   for(const k in map)docs[k]=merge(docs[k]||{},map[k]);
   render();if(msg)toast(msg,undo&&Object.keys(inv).length?()=>patch(inv,'Desfeito.',false):null);
-  if(!demo&&col)Promise.all(Object.keys(map).map(k=>grava(k,map[k]))).catch(e=>{docs={...last};render();toast(e?.code=='quota_exceeded'?'O espaço de dados está cheio. A alteração não foi salva.':'Não foi possível salvar. Verifique a conexão e tente de novo.')});
+  if(!demo&&local){try{const a=leLocal()||{};for(const k in map)a[k]=merge(a[k]||{},map[k]);localStorage.setItem(LK,JSON.stringify(a));docs=a;last={...a}}catch{docs={...last};toast('Não foi possível salvar neste navegador.')}render()}
+  else if(!demo&&col)Promise.all(Object.keys(map).map(k=>grava(k,map[k]))).catch(e=>{docs={...last};render();toast(e?.code=='quota_exceeded'?'O espaço de dados está cheio. A alteração não foi salva.':'Não foi possível salvar. Verifique a conexão e tente de novo.')});
   return true}
 const norm=o=>({t:'d',desc:'',v:0,d:'',cat:'Outros',card:null,n:1,f:null,q:0,ok:false,p:null,g:null,i:null,gn:null,nd:null,s:null,fim:null,fid:null,...o});
 const parc=(v,n,i)=>Math.floor(v/n)+(i==1?v-Math.floor(v/n)*n:0);
@@ -630,6 +645,7 @@ addEventListener('hashchange',()=>{render();scrollTo(0,0)});
 let dia=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&dia!=today()){if(ym==dia.slice(0,7))ym=today().slice(0,7);dia=today();render()}});
 async function csv(){const q=s=>{s=String(s??'');if(/^[=+\-@\t]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'},n=c=>(c/100).toFixed(2).replace('.',','),cn=Object.fromEntries(cards().map(c=>[c.id,c.nome]));
   const t='\ufeff'+['Data;Mês;Tipo;Descrição;Categoria;Valor;Pago com;Parcela;Situação',...[...C.rows].sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:a.d<b.d?-1:1).map(r=>{const o=r.o,f=o.card&&C.inv[o.card+'~'+r.m];return[o.nd?'':dBR(o.d),r.m,r.t=='r'?'Receita':'Despesa',q(o.desc),q(o.cat),n(r.v),q(o.card?cn[o.card]:'Conta'),r.i?r.i+' de '+o.n:'',(o.card?r.i&&r.i<=o.q||f&&f.falta<=0:o.ok)?'Quitado':'Em aberto'].join(';')})].join('\r\n');
+  if(!dl&&local){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv;charset=utf-8'}));a.download='controle-financeiro.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4);return}
   if(!dl){toast('A exportação não está disponível nesta tela.');return}
   try{await dl.save({filename:'controle-financeiro.csv',data:t})}catch(e){toast('A planilha não foi baixada.')}}
 new ResizeObserver(()=>{if(C&&chaveView()=='resumo')(cfg().base!=null||C.txs.length)&&graf()}).observe($('graf'));
@@ -656,6 +672,7 @@ async function start(d){if(d?.ym)ym=d.ym;if(d?.busca)$('busca').value=d.busca;pe
   const off=()=>{modo='off';ready=false;render()};
   const lento=setTimeout(()=>{if(!ready&&modo=='load'){modo='lento';render()}},10000);
   try{
+    if(!window.claude&&!/(^|\.)(claude\.ai|claudeusercontent\.com)$/.test(location.hostname)){clearTimeout(lento);await abreLocal();restaura();return}
     if(!window.claude?.use){clearTimeout(lento);off();return}
     claude.use('downloads').then(x=>dl=x).catch(()=>{});
     const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id();
