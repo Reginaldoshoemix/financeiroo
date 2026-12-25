@@ -175,7 +175,7 @@ label.ck{display:flex;gap:10px;align-items:center;font-size:16px;min-height:44px
  <label class="arq"><span id="iFn">Escolher arquivo</span><small>OFX ou CSV. Ele é lido no seu aparelho e não é guardado.</small><input type="file" id="iF"></label>
  <details id="iAj"><summary>Onde baixo esse arquivo?</summary><p class="mut">No app ou site do banco, abra “extrato” ou “fatura” e procure “exportar”, “salvar” ou “compartilhar”. PDF e Excel não funcionam aqui.</p><p class="mut" style="margin-top:8px"><b>Nubank, Inter, C6 e Mercado Pago:</b> CSV.<br><b>Itaú, Caixa, Banco do Brasil, Bradesco e Santander:</b> OFX, se houver. Se não, CSV ou TXT.<br><b>Outros bancos:</b> OFX.</p><p class="mut" style="margin-top:8px">Alguns só oferecem esses formatos no site, pelo computador, ou enviam por e-mail.</p></details>
  <p id="iE" class="bad" role="alert" hidden></p>
- <div id="iR" hidden><p id="iQ" class="mut" style="margin-bottom:8px"></p><p id="iS" role="status"></p><div class="row" style="margin-top:8px;justify-content:start"><button type="button" id="iT">Marcar novos</button><button type="button" id="iN">Desmarcar</button></div><ul id="iL"></ul></div>
+ <div id="iR" hidden><p id="iQ" class="mut" style="margin-bottom:8px"></p><p id="iS" role="status"></p><p id="iF2" hidden style="margin-top:6px"></p><div class="row" style="margin-top:8px;justify-content:start"><button type="button" id="iT">Marcar novos</button><button type="button" id="iN">Desmarcar</button></div><ul id="iL"></ul></div>
  <label id="iBL">Seu saldo no app depois de importar<select id="iB"></select></label>
  <div class="ac"><button type="button" class="x">Cancelar</button><button class="pri" id="iOk">Importar</button></div></form></dialog>
 <dialog id="d-meta"><form id="f-meta"><h2 id="mH">Meta</h2><label>O que você quer alcançar?<input id="mN" maxlength="50" required autocomplete="off" placeholder="Ex.: Reserva de emergência"></label><label class="h">Valor da meta<input class="money" id="mA" inputmode="numeric" required autocomplete="off"></label><label class="h">Prazo (opcional)<input type="date" id="mP"></label><label>Já tenho guardado, fora do saldo<input class="money" id="mI" inputmode="numeric" autocomplete="off"></label><div class="ac"><button type="button" class="bad del" id="mDel">Excluir</button><button type="button" class="x">Cancelar</button><button class="pri">Salvar</button></div></form></dialog>
@@ -336,7 +336,7 @@ function cartoes(){
   if(sel===undefined||sel&&!cs.some(c=>c.id==sel))sel=cs[0].id;
   const alvo=c=>fs.find(f=>f.c.id==c.id&&f.falta>0),O=sel?[...cs.filter(c=>c.id!=sel),cs.find(c=>c.id==sel)]:cs;
   $('sub').hidden=false;$('sub').textContent='Próximas faturas: '+R(cs.reduce((s,c)=>s+(alvo(c)?.falta||0),0));
-  const info=c=>{const L=C.txs.filter(o=>o.card==c.id).map(o=>[o,o.s?{falta:o.fim?0:1,resta:0}:estado(o)]),on=L.filter(x=>x[1].falta).sort((a,b)=>b[1].resta-a[1].resta);return{on,off:L.filter(x=>!x[1].falta),resta:on.reduce((s,x)=>s+x[1].resta,0),ult:on.map(x=>x[1].ult||'').sort().pop()}};
+  const info=c=>{const L=C.txs.filter(o=>o.card==c.id).map(o=>[o,o.s?{falta:o.fim?0:1,resta:0}:estado(o)]),on=L.filter(x=>x[1].falta).sort((a,b)=>b[1].resta-a[1].resta);return{on,off:L.filter(x=>!x[1].falta),resta:Math.max(0,on.reduce((s,x)=>s+x[1].resta,0)-fs.reduce((s,f)=>s+(f.c.id==c.id&&f.falta>0?f.pago:0),0)),ult:on.map(x=>x[1].ult||'').sort().pop()}};
   const pilha=O.map(c=>{const a=alvo(c),ab=c.id==sel,i=ab&&info(c),late=a&&a.due<C.hoje;return `${ab?`<div class="blk" style="${tinta(c)}"><button class="topo"`:`<button style="${tinta(c)}"`} data-sel="${E(c.id)}" aria-expanded="${ab}"><span><span>${E(c.nome)}${c.x?' (arquivado)':late?' (atrasada)':''}</span><span class="num">${R(a?.falta||0)}</span></span>${ab?`<svg class="chip" viewBox="0 0 92 34" aria-hidden="true">${CHIP}</svg><span class="bx"><span>Falta pagar<b class="num">${R(i.resta)}</b></span><span style="text-align:right">${a?(late?'venceu ':'vence ')+dC(a.due):'sem fatura aberta'}${i.ult?'<br>termina '+mCurto(i.ult):''}</span></span>`:''}</button>${ab?dentro(c,a,i)+'</div>':''}`}).join('');
   let d='';
   if(!sel){const h=C.hoje.slice(0,7),T=[0,1,2,3,4,5].map(k=>{const m=addM(h,k);return[m,fs.reduce((s,f)=>s+(f.m==m?Math.max(0,f.falta):0),0)]}),mx=Math.max(1,...T.map(x=>x[1]));
@@ -349,7 +349,7 @@ function detalhe(c,my,i,a,usado){
   const ab=aberta(c),m=fmS||a?.m||ab,f=my.find(x=>x.m==m),fut=[1,2,3,4,5,6].map(k=>{const n=addM(m,k);return[n,my.find(x=>x.m==n)?.total||0]}),mx=Math.max(1,...fut.map(x=>x[1]));
   return `${c.l?`<div class="card" style="padding-block:14px"><div class="row"><h3>Limite</h3><span class="${usado>c.l?'bad':''}">${usado>c.l?'Acima do limite':R(c.l-usado)+' livres'}</span></div>${barra(usado/c.l*100,usado>c.l)}<span class="mut">${R(usado)} usados de ${R(c.l)}</span></div>`:''}
   <div class="row" style="margin-top:22px;flex-wrap:nowrap"><button data-fm="${addM(m,-1)}" aria-label="Fatura anterior" style="width:44px;padding:0">‹</button><div style="text-align:center"><h3>Fatura de ${mNome(m)}</h3><b class="num">${R(f?.total||0)}</b></div><button data-fm="${addM(m,1)}" aria-label="Próxima fatura" style="width:44px;padding:0">›</button></div>
-  ${f?`<div class="row" style="margin-top:10px"><span class="${f.falta>0&&f.due<C.hoje?'bad':'mut'}">${f.falta<=0?'Paga em '+dBR(f.p):(f.pago?'Falta '+R(f.falta)+', v':'V')+'ence em '+dBR(f.due)}</span>${f.falta>0?`<button data-fat="${E(f.key)}" data-pagar>Marcar como paga</button>`:`<button data-fat="${E(f.key)}" data-abrir>Reabrir</button>`}</div><ul class="l" style="margin-top:10px">${f.rows.sort((x,y)=>x.d<y.d?1:-1).map(liRow).join('')}</ul>`:`<p class="mut" style="margin-top:10px;text-align:center">Nada em aberto nesta fatura.</p>`}
+  ${f?`<div class="row" style="margin-top:10px"><span class="${f.falta>0&&f.due<C.hoje?'bad':'mut'}">${f.falta<=0?'Paga em '+dBR(f.p):(f.pago?R(f.pago)+' já pagos, falta '+R(f.falta)+'. V':'V')+'ence em '+dBR(f.due)}</span>${f.falta>0?`<button data-fat="${E(f.key)}" data-pagar>Marcar como paga</button>`:`<button data-fat="${E(f.key)}" data-abrir>Reabrir</button>`}</div><ul class="l" style="margin-top:10px">${f.rows.sort((x,y)=>x.d<y.d?1:-1).map(liRow).join('')}</ul>`:`<p class="mut" style="margin-top:10px;text-align:center">Nada em aberto nesta fatura.</p>`}
   <div class="card" style="margin-top:16px;padding-block:14px"><h3 style="margin-bottom:6px">Faturas seguintes</h3>${fut.map(([n,v])=>`<div class="fut"><span>${mCurto(n)}</span>${barra(v/mx*100)}<span class="num">${R(v)}</span></div>`).join('')}</div>
   ${i.off.length?`<details><summary>Compras quitadas e encerradas (${i.off.length})</summary><div class="card">${i.off.map(x=>liCompra(...x)).join('')}</div></details>`:''}
   ${c.x?'':`<button data-imp="${E(c.id)}" style="width:100%;margin-top:16px">Importar fatura do banco</button>`}
@@ -521,9 +521,13 @@ function analisa(){
   const livre=f=>{const o=C.txs.find(o=>!uso.has(o.id)&&f(o));if(o)uso.add(o.id);return o},ids=new Set(C.txs.map(o=>o.fid).filter(Boolean));
   const ehPg=q=>/pagamento (recebido|efetuado|de fatura|fatura|on ?line|em debito)|inclusao de pagamento|pagto|pgto|payment|pag(amento)? (de |da )?(fat|cart)|credito de pagamento|^pagamento$/.test(q),comp=IMP.L.filter(x=>!ehPg(sem(x.desc))),sg=IMP.tipo=='fatura'&&IMP.csv?1:comp.filter(x=>x.v>0).length>=comp.filter(x=>x.v<0).length?1:-1,so=!c&&(IMP.conf=='nao'||IMP.L.length>2&&!IMP.L.some(x=>x.v<0)&&IMP.conf!='ok');
   if(IMP.card&&!c){IMP.R=null;return}
+  /* pagamentos dentro da fatura: separa o que abate esta fatura do que quitou a anterior */
+  const PG=new Map();if(c){const k=c.id+'~'+fm,aberto=!(venc(c,fm)<today()&&!C.inv[k]?.falta),fe=addM(c.v>c.f?fm:addM(fm,-1),-1),cp=comp.filter(x=>x.v*sg>0).map(x=>x.d).sort()[0]||'',l0=mk(fe,c.f),lim=cp>l0&&IMP.L.some(x=>x.v*sg<0&&x.d==cp)?cp:l0,va=venc(c,addM(fm,-1)),ant=C.inv[c.id+'~'+addM(fm,-1)],ps=IMP.L.filter(x=>ehPg(sem(x.desc))&&x.v*sg<0).sort((a,b)=>a.d<b.d?-1:1);
+    let velho=ps.filter(x=>x.d<=lim);if(!velho.length){const j=ps.filter(x=>x.d<=va),q=ant&&j.find(x=>Math.abs(x.v)==ant.total)||j.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v))[0];velho=q?[q]:[]}
+    const novos=ps.filter(x=>!velho.includes(x)),ja=(C.inv[k]?.pago||0)>=novos.reduce((a,x)=>a+Math.abs(x.v),0);for(const x of ps)PG.set(x,!aberto?'x':velho.includes(x)?'ant':ja?'ja':'novo')}
   IMP.R=IMP.L.map(x=>{const q=sem(x.desc),fi0=x.id?(x.id+'|'+x.d+'|'+x.v).slice(0,110):null,desc=x.desc.replace(/\s+/g,' ').trim().slice(0,80)||'Sem descrição',dz=chave(desc)+'|'+x.d+'|'+x.v,gem=!!fi0&&vis.has('='+fi0+dz);let fid=fi0;if(fi0&&!gem)for(let k=2;vis.has(fid);k++)fid=fi0+'|'+k;vis.add('='+fi0+dz);const b={d:x.d,desc,fid,v:Math.abs(x.v)};
     const rep=fid&&ids.has(fid),dup=fi0&&gem&&!rep;if(fid)vis.add(fid);
-    if(c){if(ehPg(q)&&x.v*sg<0)return{...b,t:'r',tipo:'x',nota:'Pagamento da fatura, não é compra'};if(x.v*sg<0)return{...b,t:'r',tipo:'x',nota:'Estorno: ajuste a compra original no cartão'};
+    if(c){if(PG.has(x)){const g=PG.get(x);return g=='x'?{...b,t:'r',tipo:'x',nota:'Pagamento da fatura, não é compra'}:{...b,t:'r',tipo:'pg',auto:g=='novo',on:g=='novo',nota:g=='novo'?'Pagamento antecipado: abate esta fatura':g=='ja'?'Pagamento já registrado':'Parece ser da fatura anterior: marque só se foi desta'}}if(x.v*sg<0)return{...b,t:'r',tipo:'x',nota:'Estorno: ajuste a compra original no cartão'};
       let i=1,n=1;const m=x.p?['\u0001',...x.p]:desc.match(/parc(?:ela)?\.?\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})/i)||desc.match(/\b(\d{1,2})\/(\d{1,2})$/);if(m&&+m[1]>0&&+m[1]<=+m[2]&&+m[2]>1&&+m[2]<=60){i=+m[1];n=+m[2]}
       const base=n>1?desc.replace(m[0],'').replace(/[\s\-–(]+$/,'').trim()||desc:desc,o={...b,desc:base,t:'d',i,n,cat:palpite('d',base,mem)};
       if(rep)return{...o,tipo:'rep',nota:'Já importado'};if(dup)return{...o,tipo:'rep',nota:'Linha igual a outra do arquivo: marque só se foram duas'};
@@ -532,7 +536,7 @@ function analisa(){
     const t=x.v>0?'r':'d',o={...b,t,cat:palpite(t,desc,mem)};if(rep)return{...o,tipo:'rep',nota:'Já importado'};if(dup)return{...o,tipo:'rep',nota:'Linha igual a outra do arquivo: marque só se foram duas'};
     const ja=livre(e=>!e.card&&e.ok&&e.t==t&&e.v==b.v&&Math.min(Math.abs(dias(e.d,x.d)),Math.abs(dias(e.p||e.d,x.d)))<=2);if(ja)return{...o,tipo:'rep',nota:'Parece já lançado: '+ja.desc};
     if(t=='d'){const pf=Object.values(C.inv).find(f=>!uso.has(f.key)&&f.falta<=0&&f.pago==b.v&&Math.abs(dias(f.p,x.d))<=5);if(pf&&/fatura|cart|pag/.test(q)){uso.add(pf.key);return{...o,tipo:'rep',nota:'Fatura '+pf.c.nome+' já marcada como paga'}}
-      const fa=Object.values(C.inv).filter(f=>!uso.has(f.key)&&f.falta==b.v&&!f.pago&&Math.abs(dias(f.due,x.d))<=20).sort((p,q)=>Math.abs(dias(p.due,x.d))-Math.abs(dias(q.due,x.d)))[0];if(fa&&/fatura|cart|pag|boleto/.test(q)){uso.add(fa.key);return{...o,tipo:'fat',on:true,fat:fa.key,nota:'Vai marcar como paga: fatura '+fa.c.nome}}}
+      const fa=Object.values(C.inv).filter(f=>!uso.has(f.key)&&f.falta==b.v&&Math.abs(dias(f.due,x.d))<=20).sort((p,q)=>Math.abs(dias(p.due,x.d))-Math.abs(dias(q.due,x.d)))[0];if(fa&&/fatura|cart|pag|boleto/.test(q)){uso.add(fa.key);return{...o,tipo:'fat',on:true,fat:fa.key,nota:'Vai marcar como paga: fatura '+fa.c.nome}}}
     if(x.d<=C.hoje){const pe=livre(e=>!e.card&&!e.ok&&e.t==t&&e.v==b.v&&Math.abs(dias(e.d,x.d))<=7);if(pe)return{...o,tipo:'pend',on:true,ref:pe,nota:'Vai marcar como '+(t=='r'?'recebido':'pago')+': '+pe.desc}}
     if(t=='d'&&(/fatura|cartao de credito/.test(q)||ehPg(q)))return{...o,tipo:'novo',on:false,nota:'Pagamento de fatura: deixe desmarcado se as compras já estão no cartão'};
     if(/aplicacao|\baplic\b|resgate|\bresg\b|rende facil|invest facil|nu reserva|\brdb\b|\bcdb\b|poupanca|cofrinho|caixinha/.test(q))return{...o,tipo:'novo',on:false,nota:'Aplicação ou resgate: não é gasto nem renda'};
@@ -540,17 +544,20 @@ function analisa(){
 function impMap(){
   const c=cards().find(x=>x.id==$('iD').value),fm=$('iM').value,map={},put=(id,o)=>{const k='m-'+o.d.slice(0,7);((map[k]??={items:{}}).items)[id]=norm(o)};let n=0;
   for(const x of IMP.R){if(!x.on||x.tipo=='x')continue;n++;
-    if(x.tipo=='fat')((map.inv??={items:{}}).items)[x.fat]={v:C.inv[x.fat].total,p:x.d};
+    if(x.tipo=='pg'){const k=c.id+'~'+fm,i=(map.inv??={items:{}}).items,o=i[k]||{v:0,p:''};i[k]={v:o.v+x.v,p:x.d>o.p?x.d:o.p}}
+    else if(x.tipo=='fat')((map.inv??={items:{}}).items)[x.fat]={v:C.inv[x.fat].total,p:x.d};
     else if(x.tipo=='pend'){const{id,k,...o}=x.ref;put(id,{...o,ok:true,p:x.d,fid:x.fid})}
     else if(c){const f=addM(fm,1-x.i),venceu=venc(c,fm)<today()&&!C.inv[c.id+'~'+fm]?.falta;put(x.uid??=uid(),{t:'d',desc:x.desc,cat:x.cat,card:c.id,n:x.n,v:x.v*x.n,f,q:venceu?x.i:x.i-1,fid:x.fid,...(x.n>1?{d:mk(f,1),nd:true}:{d:x.d})})}
     else{const ok=x.d<=today();put(x.uid??=uid(),{t:x.t,desc:x.desc,cat:x.cat,v:x.v,d:x.d,ok,p:ok?x.d:null,fid:x.fid})}}
+  if(c){const k=c.id+'~'+fm,o=map.inv?.items[k],a=C.inv[k];if(o&&a?.pago>o.v)o.v=a.pago}
   return{map,n}}
 function impSim(){const{map,n}=impMap(),old=docs;docs={...docs};for(const k in map)docs[k]=merge(docs[k]||{},map[k]);const S=calc();docs=old;return{map,n,S}}
 function impResumo(){
-  const R0=IMP.R,on=R0.filter(x=>x.on),rep=R0.filter(x=>x.tipo=='rep').length,cartao=!!$('iD').value,{n,S}=impSim(),sm=t=>on.reduce((a,x)=>a+(x.t==t?x.v:0),0);
-  $('iS').textContent=`${R0.length} ${R0.length==1?'linha':'linhas'} no arquivo, ${n} ${n==1?'marcada':'marcadas'}. ${cartao?'Compras: '+R(sm('d')):'Entradas '+R(sm('r'))+', saídas '+R(sm('d'))}.${rep?` ${rep} ${rep==1?'parece repetida e ficou desmarcada':'parecem repetidas e ficaram desmarcadas'}.`:''}`;
-  $('iOk').textContent=n?`Importar ${n}`:'Importar';$('iOk').disabled=!n;$('iBL').hidden=cartao||!n;$('iB').required=!cartao&&n>0;
-  if(!cartao){const s=$('iB').value,b=cfg().base!=null||C.txs.length>0,O=[['','Escolha…']];if(b)O.push(['k',`Continua ${R(C.saldo)}: já inclui estes lançamentos`]);O.push(['a',`Vai para ${R(S.saldo)}: somar e descontar estes`]);if(IMP.led)O.push(['l',`Usar o do extrato, ${R(IMP.led.v)} em ${dC(IMP.led.d)}: é minha única conta`]);$('iB').innerHTML=op(O,s)}}
+  const R0=IMP.R,on=R0.filter(x=>x.on),rep=R0.filter(x=>x.tipo=='rep').length,cartao=!!$('iD').value,{n,S}=impSim(),pago=cartao?on.reduce((a,x)=>a+(x.tipo=='pg'?x.v:0),0):0,fi=cartao&&S.inv[$('iD').value+'~'+$('iM').value],sm=t=>on.reduce((a,x)=>a+(x.t==t?x.v:0),0);
+  $('iS').textContent=`${R0.length} ${R0.length==1?'linha':'linhas'} no arquivo, ${n} ${n==1?'marcada':'marcadas'}. ${cartao?'Compras: '+R(sm('d'))+(pago?', pagamentos: '+R(pago):''):'Entradas '+R(sm('r'))+', saídas '+R(sm('d'))}.${rep?` ${rep} ${rep==1?'parece repetida e ficou desmarcada':'parecem repetidas e ficaram desmarcadas'}.`:''}`;
+  $('iOk').textContent=n?`Importar ${n}`:'Importar';$('iOk').disabled=!n;$('iF2').hidden=!fi;if(fi)$('iF2').innerHTML=`Esta fatura fica em <b style="font-weight:600">${R(Math.max(0,fi.falta))}</b> a pagar. Compare com o app do banco.`;
+  const ps=!cartao||pago>0;$('iBL').hidden=!ps||!n;$('iB').required=ps&&n>0;if(!ps)$('iB').innerHTML='';
+  if(ps){const s=$('iB').value,b=cfg().base!=null||C.txs.length>0,O=[['','Escolha…']];if(b)O.push(['k',`Continua ${R(C.saldo)}: já inclui ${cartao?'estes pagamentos':'estes lançamentos'}`]);O.push(['a',`Vai para ${R(S.saldo)}: ${cartao?'descontar os pagamentos':'somar e descontar estes'}`]);if(IMP.led&&!cartao)O.push(['l',`Usar o do extrato, ${R(IMP.led.v)} em ${dC(IMP.led.d)}: é minha única conta`]);$('iB').innerHTML=op(O,s)}}
 function impTela(){const t=!!IMP?.R;$('iR').hidden=!t;$('iAj').hidden=t;$('iOk').hidden=!t;$('iBL').hidden=true;$('iB').required=false;$('iB').innerHTML='';if(!t)return;
   const at=IMP.conf=='nao'?'O saldo do arquivo não bateu com a soma das linhas. Por isso elas ficaram desmarcadas: confira antes de importar.':!$('iD').value&&IMP.R.length>2&&IMP.R.every(x=>x.t=='r')&&IMP.conf!='ok'?'Todas as linhas vieram como entrada, o que é raro. Por isso ficaram desmarcadas: confira antes de importar.':!IMP.lido&&IMP.conf!='ok'?'Não reconheci o banco deste arquivo. Confira datas, valores e sinais antes de importar.':'';
   $('iQ').innerHTML=`${IMP.banco?`<b style="color:var(--ink);font-weight:600">${E(IMP.banco)}, ${$('iD').value?'fatura do cartão':'extrato da conta'}.</b> `:''}${IMP.conf=='ok'?'Valores conferidos com o saldo do arquivo.':''}${at?`<span class="bad">${at}</span>`:''}`;
@@ -566,9 +573,9 @@ $('iF').addEventListener('change',async()=>{const f=$('iF').files[0];if(!f)retur
     impMes();analisa();impTela()}catch(e){impErro('Não consegui ler este arquivo. Tente baixar em outro formato, OFX ou CSV.')}});
 $('iD').addEventListener('change',()=>{$('iE').hidden=true;impMes();if(IMP){analisa();if(IMP.card&&!$('iD').value){$('iE').textContent='Este arquivo é uma fatura de cartão. Escolha o cartão no primeiro campo.';$('iE').hidden=false}impTela()}});$('iM').addEventListener('change',()=>{if(IMP){analisa();impTela()}});
 $('iL').addEventListener('change',e=>{const D=e.target.dataset;if(D.i!=null){const x=IMP.R[D.i];x.on=e.target.checked;const li=e.target.closest('li');li.classList.toggle('off',!x.on);const q=li.querySelector('select');if(q)q.hidden=!x.on;impResumo()}else if(D.c!=null){const x=IMP.R[D.c],k=chave(x.desc);x.cat=e.target.value;IMP.R.forEach((y,i)=>{if(y!=x&&y.t==x.t&&chave(y.desc)==k){y.cat=x.cat;const q=$('iL').querySelector(`[data-c="${i}"]`);if(q)q.value=x.cat}})}});
-$('iT').onclick=()=>{IMP.R.forEach(x=>x.on=x.tipo!='x'&&x.tipo!='rep');impTela()};$('iN').onclick=()=>{IMP.R.forEach(x=>x.on=false);impTela()};
+$('iT').onclick=()=>{IMP.R.forEach(x=>x.on=x.tipo=='pg'?x.auto:x.tipo!='x'&&x.tipo!='rep');impTela()};$('iN').onclick=()=>{IMP.R.forEach(x=>x.on=false);impTela()};
 envia('imp',()=>{if(!IMP?.R)return;const{map,n,S}=impSim(),m=$('iB').value;if(!n)return;
-  if(!$('iD').value){if(m=='k')map.cfg={base:C.saldo-(S.saldo-S.base)};else if(m=='l')map.cfg={base:IMP.led.v-S.ev.reduce((a,e)=>a+(e.ok&&e.d<=IMP.led.d?e.v:0),0)}}
+  if(m){if(m=='k')map.cfg={base:C.saldo-(S.saldo-S.base)};else if(m=='l')map.cfg={base:IMP.led.v-S.ev.reduce((a,e)=>a+(e.ok&&e.d<=IMP.led.d?e.v:0),0)}}
   if(patch(map,n==1?'1 lançamento importado.':n+' lançamentos importados.'))fecha()});
 envia('saldo',()=>{const v=din('sV')*($('sNeg').checked?-1:1);if(patch({cfg:{base:v-(C.saldo-C.base)}},'Saldo atualizado.'))fecha()});
 envia('cartao',()=>{const id=cur.a||uid(),c=cards().find(x=>x.id==id);if(patch({cards:{items:{[id]:{nome:$('cN').value.trim(),l:din('cL'),f:+$('cF').value,v:+$('cV').value,x:c?.x||false,cor:$('cC').value}}}},'Cartão salvo.')){sel=id;guardaSel();fecha();render()}});
@@ -645,20 +652,11 @@ const hot=window.claude?.hot;
 function restaura(){if(!pend||!ready)return;const p=pend;pend=null;open_(p.n,p.a??undefined);if(!cur)return;
   if(p.n=='tx'){tipo=p.tipo;catSel(p.vals.txCat)}for(const i in p.vals){const e=$(i);if(e)typeof p.vals[i]=='boolean'?e.checked=p.vals[i]:e.value=p.vals[i]}if(p.n=='tx')sinc();if(p.n=='compra')sincK();if(p.n=='cartao')sincC();if(p.n=='aporte')lado(p.sinal)}
 hot?.snapshot(()=>{const o={ym,busca:$('busca').value};if(cur&&cur.n!='imp'){o.f={n:cur.n,a:cur.a,tipo,sinal,vals:{}};$('f-'+cur.n).querySelectorAll('input,select').forEach(e=>o.f.vals[e.id]=e.type=='checkbox'?e.checked:e.value)}return o});
-/* fora do Claude: os dados ficam salvos neste navegador */
-function local(){const K='fin-dados',le=()=>JSON.parse(localStorage.getItem(K)||'{}');
-  const mostra=()=>{last=le();if(!demo){docs={...last};render()}};
-  const guarda=(id,v)=>{const t=le();t[id]=v;try{localStorage.setItem(K,JSON.stringify(t))}catch(e){throw{code:'quota_exceeded'}}last=t};
-  localStorage.setItem('fin-teste','1');localStorage.removeItem('fin-teste');
-  col={doc:id=>({get:async()=>({exists:id in le()}),set:async p=>guarda(id,merge({},p)),update:async p=>guarda(id,merge(le()[id]||{},p))})};
-  dl={save:async({filename,data})=>{const u=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'})),l=document.createElement('a');l.href=u;l.download=filename;document.body.append(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}};
-  le();ready=true;modo='on';mostra();restaura();navigator.storage?.persist?.().catch(()=>{});
-  addEventListener('storage',e=>{if(e.key==K||e.key===null)mostra()})}
 async function start(d){if(d?.ym)ym=d.ym;if(d?.busca)$('busca').value=d.busca;pend=d?.f||null;render();
   const off=()=>{modo='off';ready=false;render()};
   const lento=setTimeout(()=>{if(!ready&&modo=='load'){modo='lento';render()}},10000);
   try{
-    if(!window.claude?.use){clearTimeout(lento);local();return}
+    if(!window.claude?.use){clearTimeout(lento);off();return}
     claude.use('downloads').then(x=>dl=x).catch(()=>{});
     const[db,u]=await Promise.all([claude.use('db'),claude.use('user')]),id=await u?.id();
     if(!db||!id){clearTimeout(lento);off();return}
